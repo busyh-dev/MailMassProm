@@ -31,6 +31,7 @@ import { buildMatchingReport } from '../../lib/matchAttachments';
 import CampaignTrackingModal from './CampaignTrackingModal';
 import { validateCodiceFiscale, parseCodiceFiscale, verifyCodiceFiscaleMatch } from '../../lib/codiceFiscale';
 import ImportManagementModal from '../contacts/ImportManagementModal';
+import FadCredentialsModal from './FadCredentialsModal';
 import { useEmailAccounts } from '../../hooks/useEmailAccounts';
 import RecipientSelect from './RecipientSelect';
 import { DISPLAY_VERSION } from '../../lib/versionInfo';
@@ -11438,6 +11439,7 @@ const Contacts = ({
   const [contactToDeactivate, setContactToDeactivate] = useState(null);
   const [showContactLabelsModal, setShowContactLabelsModal] = useState(false);
   const [showBulkAssignModal, setShowBulkAssignModal] = useState(false);
+  const [showFadModal, setShowFadModal] = useState(false);
 
   // ✅ USA PROPS invece di stati locali — evita reset al re-render
   const showListsModal = showListsModalProp ?? false;
@@ -12832,6 +12834,14 @@ return (
         <Tag className="w-4 h-4" />
         Assegna Elementi (Tag & Etichette)
       </button>
+      {/* 🔐 Invio credenziali Corso FAD */}
+      <button
+        onClick={() => setShowFadModal(true)}
+        className="flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 transition-colors text-sm font-medium shadow-xs"
+      >
+        <Send className="w-4 h-4" />
+        Invia credenziali FAD
+      </button>
       {/* ✅ Bottone per aggiungere alle liste */}
       <button
         onClick={() => setShowListsModal(true)}
@@ -13355,6 +13365,14 @@ return (
           contact={selectedContact}
           onConfirm={handleConfirmDelete}
           onCancel={handleCancelDelete}
+        />
+      )}
+
+      {showFadModal && (
+        <FadCredentialsModal
+          show={showFadModal}
+          onClose={() => setShowFadModal(false)}
+          selectedContactIds={selectedContacts}
         />
       )}
 

@@ -8,6 +8,7 @@ import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabaseClient';
+import FadImportPanel, { downloadFadTemplate } from './FadImportPanel';
 
 export default function ImportManagementModal({
   show,
@@ -592,7 +593,7 @@ export default function ImportManagementModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white dark:bg-slate-900 w-full max-w-6xl rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header Modale */}
         <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between bg-gray-50/50 dark:bg-slate-800/40">
@@ -637,7 +638,7 @@ export default function ImportManagementModal({
               </h4>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
               
               {/* SCHEDA 1: IMPORTAZIONE SEMPLICE (STANDARD) */}
               <div className="bg-white dark:bg-slate-800/90 border-2 border-gray-200 dark:border-slate-700/80 hover:border-blue-500 dark:hover:border-blue-500 rounded-2xl p-6 flex flex-col justify-between transition-all duration-200 shadow-sm group">
@@ -733,8 +734,49 @@ export default function ImportManagementModal({
                 </div>
               </div>
 
+              {/* SCHEDA 3: CREDENZIALI FAD */}
+              <div className="bg-white dark:bg-slate-800/90 border-2 border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-2xl p-6 flex flex-col justify-between transition-all duration-200 shadow-sm group">
+                <div className="space-y-4">
+                  <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl flex items-center justify-center font-bold">
+                    <FileSpreadsheet className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h5 className="text-lg font-bold text-gray-900 dark:text-gray-100">🔐 Credenziali Corso FAD</h5>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-relaxed">
+                      Importa i discenti con username e password della piattaforma per inviare a ciascuno la propria email di credenziali.
+                    </p>
+                  </div>
+                  <div className="p-3 bg-indigo-50/60 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/50 text-xs text-indigo-800 dark:text-indigo-300">
+                    <span className="font-semibold block mb-1">Campi del modello dedicato:</span>
+                    <code className="text-[11px] font-mono font-bold">nome, cognome, email, username, password</code>
+                  </div>
+                </div>
+                <div className="pt-6 space-y-2.5">
+                  <button
+                    onClick={() => downloadFadTemplate('xlsx')}
+                    className="w-full py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border border-indigo-200 dark:border-indigo-800"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> Modello Excel (.xlsx)
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('fad')}
+                    className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <Upload className="w-4 h-4" /> Apri Form Importazione FAD
+                  </button>
+                </div>
+              </div>
+
             </div>
           </div>
+        )}
+
+        {activeTab === 'fad' && (
+          <FadImportPanel
+            onBack={() => setActiveTab('hub')}
+            onClose={onClose}
+            onContactsImported={onContactsImported}
+          />
         )}
 
         {/* CONTENUTO FORM IMPORTAZIONE ATTESTATI (STEP 'attestati') */}
