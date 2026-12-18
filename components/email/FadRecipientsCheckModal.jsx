@@ -1,4 +1,23 @@
 import React, { useMemo } from 'react';
+
+// Evita che un errore di rendering di questa finestra mandi in crash l'intera dashboard
+class FadBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err) { console.error('FadRecipientsCheckModal error:', err); }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4">
+        <div className="bg-white rounded-xl p-6 max-w-md text-sm">
+          <p className="font-semibold text-red-700 mb-2">Impossibile mostrare la verifica credenziali</p>
+          <p className="text-gray-600 mb-4">{String(this.state.err?.message || this.state.err)}</p>
+          <button className="px-4 py-2 bg-gray-200 rounded-lg" onClick={() => { this.setState({ err: null }); this.props.onClose?.(); }}>Chiudi</button>
+        </div>
+      </div>
+    );
+  }
+}
 import { X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { resolveFadForContact, applyFadTokens } from '../../lib/fadEmail';
 
@@ -6,13 +25,21 @@ import { resolveFadForContact, applyFadTokens } from '../../lib/fadEmail';
  * Verifica che ogni destinatario abbia le proprie credenziali (username/password)
  * prima di autorizzare l'invio della campagna con credenziali personalizzate.
  */
-export default function FadRecipientsCheckModal({ isOpen, onClose, onVerified, contacts = [], subject = '', bodyHtml = '' }) {
+function FadRecipientsCheckInner({ isOpen, onClose, onVerified, contacts = [], subject = '', bodyHtml = '' }) {
   const rows = useMemo(
     () =>
-      (contacts || []).map((c) => {
-        const fad = resolveFadForContact(c);
-        return { id: c.id || c.email, name: c.name || c.nominativo || '', email: c.email, fad };
-      }),
+      (Array.isArray(contacts) ? contacts : [])
+        .filter((c) => c && typeof c === 'object')
+        .map((c, i) => {
+          let fad = null;
+          try { fad = resolveFadForContact(c); } catch { fad = null; }
+          return {
+            id: String(c.id || c.email || i),
+            name: String(typeof c.name === 'string' ? c.name : (typeof c.nominativo === 'string' ? c.nominativo : '')),
+            email: String(typeof c.email === 'string' ? c.email : ''),
+            fad,
+          };
+        }),
     [contacts]
   );
   if (!isOpen) return null;
@@ -70,10 +97,10 @@ export default function FadRecipientsCheckModal({ isOpen, onClose, onVerified, c
             <p className="text-[11px] font-bold uppercase text-gray-500 mb-1">
               Anteprima per {rows[0].name || rows[0].email}
             </p>
-            <p className="text-xs mb-1"><b>Oggetto:</b> {applyFadTokens(subject, { ...rows[0], fad: rows[0].fad }, { asHtml: false })}</p>
+            <p className="text-xs mb-1"><b>Oggetto:</b> {applyFadTokens(String(subject || ''), rows[0], { asHtml: false })}</p>
             <div
               className="text-sm bg-white dark:bg-slate-900 rounded-lg p-3 border border-gray-200 dark:border-slate-700"
-              dangerouslySetInnerHTML={{ __html: applyFadTokens(bodyHtml, { ...rows[0], fad: rows[0].fad }, { asHtml: true }) }}
+              dangerouslySetInnerHTML={{ __html: applyFadTokens(typeof bodyHtml === 'string' ? bodyHtml : '', rows[0], { asHtml: true }) }}
             />
           </div>
         )}
@@ -99,5 +126,14 @@ export default function FadRecipientsCheckModal({ isOpen, onClose, onVerified, c
         </div>
       </div>
     </div>
+  );
+}
+
+export default function FadRecipientsCheckModal(props) {
+  if (!props.isOpen) return null;
+  return (
+    <FadBoundary onClose={props.onClose}>
+      <FadRecipientsCheckInner {...props} />
+    </FadBoundary>
   );
 }
