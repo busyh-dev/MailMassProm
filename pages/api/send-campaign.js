@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
 import { matchAttachmentsForContact } from "../../lib/matchAttachments";
+import { applyFadTokens, resolveFadForContact, isFadCampaignTags } from "../../lib/fadEmail";
 
 export const config = {
   api: {
@@ -74,7 +75,8 @@ export default async function handler(req, res) {
     contacts,
     dynamicAttachments,
     matchMode,
-    campaign_id
+    campaign_id,
+    fadCredentials
   } = req.body;
 
   console.log('📥 Payload ricevuto:', {
@@ -233,6 +235,15 @@ export default async function handler(req, res) {
       } catch (_) {}
     }
 
+    // 🔐 Credenziali FAD: ogni destinatario riceve SOLO le proprie (username/password)
+    let isFad = fadCredentials === true;
+    if (fadCredentials === undefined && campaignId) {
+      try {
+        const { data: tagRow } = await supabase.from('campaigns').select('tags').eq('id', campaignId).maybeSingle();
+        isFad = isFadCampaignTags(tagRow?.tags);
+      } catch (_) {}
+    }
+
     // Calcola il Base URL per il tracciamento (usa sempre il dominio pubblico valido)
     const baseUrl = getPublicBaseUrl(req);
 
@@ -248,7 +259,27 @@ export default async function handler(req, res) {
       try {
         console.log(`📤 Invio a ${recipient}...`);
         
-        const trackableHtml = prepareTrackableHtml(html, campaignId, recipient, baseUrl);
+        let recipientHtml = html;
+        let recipientSubject = subject;
+        if (isFad) {
+          let fadContact = contacts?.find(c => (c.email || '').toLowerCase() === recipient.toLowerCase()) || { email: recipient };
+          if (!resolveFadForContact(fadContact)) {
+            const { data: dbC } = await supabase
+              .from('contacts')
+              .select('id, email, name, note')
+              .eq('user_id', user_id)
+              .ilike('email', recipient)
+              .maybeSingle();
+            if (dbC) fadContact = { ...fadContact, ...dbC, name: fadContact.name || dbC.name };
+          }
+          if (!resolveFadForContact(fadContact)) {
+            throw new Error('Credenziali FAD mancanti per questo contatto (email non inviata)');
+          }
+          recipientHtml = applyFadTokens(html, fadContact, { asHtml: true });
+          recipientSubject = applyFadTokens(subject, fadContact, { asHtml: false });
+        }
+
+        const trackableHtml = prepareTrackableHtml(recipientHtml, campaignId, recipient, baseUrl);
 
         // ✅ Smistamento Allegati Dinamici (Attestati Nominativi)
         let recipientAttachments = emailAttachments;
@@ -285,7 +316,7 @@ export default async function handler(req, res) {
           to: recipient,
           cc: cc || [],
           bcc: bcc || [],
-          subject,
+          subject: recipientSubject,
           html: trackableHtml,
           attachments: recipientAttachments,
         });

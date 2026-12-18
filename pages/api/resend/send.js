@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { matchAttachmentsForContact } from "../../../lib/matchAttachments";
+import { applyFadTokens, resolveFadForContact, isFadCampaignTags } from "../../../lib/fadEmail";
 import { getPublicBaseUrl } from "../../../lib/trackingUrl";
 
 export const config = {
@@ -116,6 +117,7 @@ export default async function handler(req, res) {
     contacts,
     dynamicAttachments,
     matchMode,
+    fadCredentials,
   } = req.body;
 
   if (!apiKey || !from || !to || !subject || !html) {
@@ -171,11 +173,40 @@ export default async function handler(req, res) {
       let sentCount = 0;
       let errors = [];
 
+      // 🔐 Credenziali FAD: ogni destinatario riceve SOLO le proprie
+      let isFad = fadCredentials === true;
+      if (fadCredentials === undefined && campaign_id) {
+        try {
+          const { data: tagRow } = await supabase.from('campaigns').select('tags').eq('id', campaign_id).maybeSingle();
+          isFad = isFadCampaignTags(tagRow?.tags);
+        } catch (_) {}
+      }
+
       for (const contact of contacts) {
         try {
+          let baseHtml = html;
+          let contactSubject = subject;
+          if (isFad) {
+            let fadContact = contact;
+            if (!resolveFadForContact(fadContact)) {
+              const { data: dbC } = await supabase
+                .from('contacts')
+                .select('id, email, name, note')
+                .eq('user_id', user_id)
+                .ilike('email', contact.email)
+                .maybeSingle();
+              if (dbC) fadContact = { ...contact, ...dbC, name: contact.name || dbC.name };
+            }
+            if (!resolveFadForContact(fadContact)) {
+              throw new Error('Credenziali FAD mancanti per questo contatto (email non inviata)');
+            }
+            baseHtml = applyFadTokens(html, fadContact, { asHtml: true });
+            contactSubject = applyFadTokens(subject, fadContact, { asHtml: false });
+          }
+
           // 1. Inietta link disiscrizione personalizzati
           let personalizedHtml = await injectUnsubscribeLinks(
-            html,
+            baseHtml,
             contact.id,
             contact.email,
             campaign_id,
@@ -209,7 +240,7 @@ export default async function handler(req, res) {
             body: JSON.stringify({
               from,
               to: [contact.email],
-              subject,
+              subject: contactSubject,
               html: personalizedHtml,
               cc: cc || [],
               bcc: bcc || [],

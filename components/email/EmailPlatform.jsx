@@ -32,6 +32,7 @@ import CampaignTrackingModal from './CampaignTrackingModal';
 import { validateCodiceFiscale, parseCodiceFiscale, verifyCodiceFiscaleMatch } from '../../lib/codiceFiscale';
 import ImportManagementModal from '../contacts/ImportManagementModal';
 import FadCredentialsModal from './FadCredentialsModal';
+import FadRecipientsCheckModal from './FadRecipientsCheckModal';
 import { useEmailAccounts } from '../../hooks/useEmailAccounts';
 import RecipientSelect from './RecipientSelect';
 import { DISPLAY_VERSION } from '../../lib/versionInfo';
@@ -4210,6 +4211,7 @@ const [attachments, setAttachments] = useState(() => {
   });
 });
 const [isDynamicAttachments, setIsDynamicAttachments] = useState(campaign.isDynamicAttachments || campaign.is_dynamic_attachments || false);
+const [isFadCredentials, setIsFadCredentials] = useState(Boolean(campaign.isFadCredentials) || (Array.isArray(campaign.tags) && campaign.tags.includes('fad_credentials')));
 const [matchMode, setMatchMode] = useState(campaign.matchMode || campaign.match_mode || 'auto');
 const [showMatchPreview, setShowMatchPreview] = useState(false);
 
@@ -4424,6 +4426,7 @@ const [showMatchPreview, setShowMatchPreview] = useState(false);
         bcc: bcc,
         attachments: attachments,
         isDynamicAttachments: isDynamicAttachments,
+        isFadCredentials: isFadCredentials,
         matchMode: matchMode,
         totalAttachmentSize: attachments.reduce(
           (sum, a) => sum + (a.file?.size || a.size || 0),
@@ -4522,6 +4525,7 @@ const [showMatchPreview, setShowMatchPreview] = useState(false);
         bcc: bcc,
         attachments: attachments,
         isDynamicAttachments: isDynamicAttachments,
+        isFadCredentials: isFadCredentials,
         matchMode: matchMode,
         totalAttachmentSize: attachments.reduce(
           (sum, a) => sum + (a.file?.size || a.size || 0),
@@ -15604,6 +15608,9 @@ const [draggingColumnIndex, setDraggingColumnIndex] = useState(null);
   const [isBuilderTemplate, setIsBuilderTemplate] = useState(false);
   const [attachments, setAttachments] = useState([]);
   const [isDynamicAttachments, setIsDynamicAttachments] = useState(false);
+  const [isFadCredentials, setIsFadCredentials] = useState(false); // 🔐 credenziali personalizzate per contatto
+  const [fadVerified, setFadVerified] = useState(false);
+  const [showFadCheck, setShowFadCheck] = useState(false);
   const [matchMode, setMatchMode] = useState("auto");
   const [showMatchPreview, setShowMatchPreview] = useState(false);
   const [matchVerified, setMatchVerified] = useState(false); // ✅ true solo dopo verifica match OK
@@ -15614,7 +15621,8 @@ const [draggingColumnIndex, setDraggingColumnIndex] = useState(null);
   // L'utente deve ri-verificare prima di poter inviare
   useEffect(() => {
     setMatchVerified(false);
-  }, [attachments, recipientList]);
+    setFadVerified(false);
+  }, [attachments, recipientList, isFadCredentials]);
 
 
   const [showPreviewModal, setShowPreviewModal] = useState(false); // ✅ Added for Preview Modal
@@ -17277,6 +17285,18 @@ useEffect(() => {
       return;
     }
     
+    if (isFadCredentials) {
+      const body = `${subject || ''} ${emailContent || emailHTML || ''}`;
+      if (!/\{username\}/.test(body) || !/\{password\}/.test(body)) {
+        alert("⚠️ Credenziali FAD attive: inserisci nel testo i segnaposto {username} e {password} (pulsanti nella sezione Credenziali FAD).");
+        return;
+      }
+      if (!fadVerified) {
+        alert("⚠️ Verifica prima le credenziali dei destinatari e premi «Autorizza Invio».");
+        return;
+      }
+    }
+
     // 🖨️ AGGIUNGI QUESTA PULIZIA
     sessionStorage.removeItem('isBuilderTemplate');
     setIsBuilderTemplate(false);
@@ -17388,6 +17408,7 @@ useEffect(() => {
         })),
         totalAttachmentSize: attachments.reduce((sum, a) => sum + a.file.size, 0),
         isDynamicAttachments: isDynamicAttachments,
+        isFadCredentials: isFadCredentials,
         matchMode: matchMode,
         trackingEnabled: true,
         openTracking: true,
@@ -17910,6 +17931,7 @@ const resolveRecipientEmailsModal = (recipientList, contacts, tagLabels = [], sa
         builderBlocks: canvasBlocks,
         isBuilderTemplate: isBuilderTemplate,
         isDynamicAttachments: isDynamicAttachments || false,
+        isFadCredentials: isFadCredentials,
         matchMode: matchMode || 'auto',
         trackingEnabled: true,
         openTracking: true,
@@ -17963,6 +17985,7 @@ const resolveRecipientEmailsModal = (recipientList, contacts, tagLabels = [], sa
           campaign_id: campaignId,
           contacts: contactsForSend,
           dynamicAttachments: isDynamicAttachments || false,
+          fadCredentials: isFadCredentials,
           matchMode: matchMode || 'auto',
         };
 
@@ -18006,6 +18029,7 @@ const resolveRecipientEmailsModal = (recipientList, contacts, tagLabels = [], sa
           campaign_id: campaignId,
           contacts: contactsForSend,
           dynamicAttachments: isDynamicAttachments || false,
+          fadCredentials: isFadCredentials,
           matchMode: matchMode || 'auto',
         };
 
@@ -26881,6 +26905,89 @@ onClick={() => {
   )}
 </div>
 
+          {/* 🔐 CREDENZIALI FAD PERSONALIZZATE PER CONTATTO */}
+          <div className="mb-4 p-4 bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 rounded-xl space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isFadCredentials}
+                  onChange={(e) => setIsFadCredentials(e.target.checked)}
+                  className="w-4 h-4 text-indigo-600 rounded border-gray-300 cursor-pointer"
+                />
+                <div>
+                  <span className="font-semibold text-sm text-gray-900 dark:text-gray-100">
+                    🔐 Credenziali FAD personalizzate (una per ogni contatto)
+                  </span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Ogni destinatario riceve la propria email con il proprio username e la propria password (importati dal file Excel).
+                  </p>
+                </div>
+              </label>
+              {isFadCredentials && (
+                <button
+                  type="button"
+                  onClick={() => setShowFadCheck(true)}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 shadow-sm"
+                >
+                  <FileText className="w-3.5 h-3.5" /> Verifica Credenziali Destinatari
+                </button>
+              )}
+            </div>
+            {isFadCredentials && (
+              <div className="pt-2 border-t border-indigo-200/70 dark:border-indigo-800/50 text-xs space-y-2">
+                <p className="text-gray-600 dark:text-gray-300">
+                  Come si usa: scrivi il testo qui sopra (il link della piattaforma è uguale per tutti), poi clicca nel punto del testo dove vuoi le credenziali e premi «+ Inserisci blocco credenziali». Al momento dell'invio {username} e {password} diventano quelli di ciascun contatto, presi dal file Excel importato.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {['{nome}', '{cognome}', '{username}', '{password}'].map((tok) => (
+                    <button
+                      key={tok}
+                      type="button"
+                      onClick={() => {
+                        if (tiptapEditor) tiptapEditor.chain().focus().insertContent(tok).run();
+                        else setEmailContent((prev) => String(prev || '').replace(/<\/p>\s*$/, ` ${tok}</p>`));
+                      }}
+                      className="px-2 py-1 font-mono font-semibold bg-white dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 rounded-md hover:bg-indigo-100"
+                    >
+                      {tok}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const block = '<p><strong>Username:</strong> {username}</p><p><strong>Password:</strong> {password}</p>';
+                      if (tiptapEditor) tiptapEditor.chain().focus().insertContent(block).run();
+                      else setEmailContent((prev) => `${prev || ''}${block}`);
+                    }}
+                    className="px-2 py-1 font-semibold bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
+                  >
+                    + Inserisci blocco credenziali
+                  </button>
+                </div>
+                <p className={fadVerified ? 'text-green-700 font-semibold' : 'text-amber-700'}>
+                  {fadVerified ? '✅ Credenziali verificate: invio autorizzato' : "⚠️ Prima dell'invio verifica le credenziali dei destinatari."}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <FadRecipientsCheckModal
+            isOpen={showFadCheck}
+            onClose={() => setShowFadCheck(false)}
+            onVerified={(ok) => setFadVerified(ok)}
+            subject={subject}
+            bodyHtml={emailContent || emailHTML || ''}
+            contacts={resolvedSelectedContacts && resolvedSelectedContacts.length > 0
+              ? resolvedSelectedContacts
+              : resolveSelectedContacts(
+                  recipientList,
+                  (contacts && contacts.length > 0 ? contacts : localContacts),
+                  tagLabels,
+                  contactLabels
+                )}
+          />
+
           {/* Allegati */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center justify-between">
@@ -27030,7 +27137,8 @@ onClick={() => {
   {
     (() => {
       const matchRequired = isDynamicAttachments && attachments && attachments.length > 0;
-      const isSendDisabled = !!ccError || !!bccError || (matchRequired && !matchVerified);
+      const fadRequired = isFadCredentials;
+      const isSendDisabled = !!ccError || !!bccError || (matchRequired && !matchVerified) || (fadRequired && !fadVerified);
       return (
         <button
           onClick={handleSend}
@@ -27041,7 +27149,7 @@ onClick={() => {
           }`}
         >
           <Send className="w-4 h-4" />
-          {matchRequired && !matchVerified ? '🔒 Verifica Match Richiesta' : 'Invia Ora'}
+          {fadRequired && !fadVerified ? '🔒 Verifica Credenziali Richiesta' : matchRequired && !matchVerified ? '🔒 Verifica Match Richiesta' : 'Invia Ora'}
         </button>
       );
     })()

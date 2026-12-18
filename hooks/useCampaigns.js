@@ -115,6 +115,7 @@ export const useCampaigns = () => {
     }
     return {
       ...c,
+      isFadCredentials: Array.isArray(tList) && tList.includes('fad_credentials'),
       is_dynamic_attachments: isDyn || Boolean(c.is_dynamic_attachments),
       isDynamicAttachments: isDyn || Boolean(c.is_dynamic_attachments),
       match_mode: mMode || c.match_mode || 'auto',
@@ -145,7 +146,8 @@ export const useCampaigns = () => {
         try { rawTags = JSON.parse(rawTags); } catch { rawTags = rawTags ? [rawTags] : []; }
       }
       let tagsList = Array.isArray(rawTags) ? [...rawTags] : [];
-      tagsList = tagsList.filter(t => !String(t).startsWith('dyn_att:') && !String(t).startsWith('match_mode:'));
+      tagsList = tagsList.filter(t => !String(t).startsWith('dyn_att:') && !String(t).startsWith('match_mode:') && t !== 'fad_credentials');
+      if (campaignData.isFadCredentials) tagsList.push('fad_credentials');
       if (isDynamic) {
         tagsList.push('dyn_att:true');
         tagsList.push(`match_mode:${matchModeValue}`);
