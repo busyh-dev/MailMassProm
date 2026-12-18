@@ -26937,7 +26937,7 @@ onClick={() => {
             {isFadCredentials && (
               <div className="pt-2 border-t border-indigo-200/70 dark:border-indigo-800/50 text-xs space-y-2">
                 <p className="text-gray-600 dark:text-gray-300">
-                  Come si usa: scrivi il testo qui sopra (il link della piattaforma è uguale per tutti), poi clicca nel punto del testo dove vuoi le credenziali e premi «+ Inserisci blocco credenziali». Al momento dell'invio {username} e {password} diventano quelli di ciascun contatto, presi dal file Excel importato.
+                  Come si usa: scrivi il testo qui sopra (il link della piattaforma è uguale per tutti), poi clicca nel punto del testo dove vuoi le credenziali e premi «+ Inserisci blocco credenziali». Al momento dell'invio {'{username}'} e {'{password}'} diventano quelli di ciascun contatto, presi dal file Excel importato.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {['{nome}', '{cognome}', '{username}', '{password}'].map((tok) => (
